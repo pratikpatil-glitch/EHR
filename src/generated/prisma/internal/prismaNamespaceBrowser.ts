@@ -52,7 +52,8 @@ export const AnyNull = runtime.AnyNull
 
 export const ModelName = {
   Patient: 'Patient',
-  provider: 'provider',
+  Doctor: 'Doctor',
+  Department: 'Department',
   Appointment: 'Appointment'
 } as const
 
@@ -85,26 +86,41 @@ export const PatientScalarFieldEnum = {
 export type PatientScalarFieldEnum = (typeof PatientScalarFieldEnum)[keyof typeof PatientScalarFieldEnum]
 
 
-export const ProviderScalarFieldEnum = {
+export const DoctorScalarFieldEnum = {
   id: 'id',
+  doctorId: 'doctorId',
   firstName: 'firstName',
   lastName: 'lastName',
   email: 'email',
   phone: 'phone',
   specialization: 'specialization',
-  created: 'created',
-  updatedAt: 'updatedAt'
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  departmentId: 'departmentId'
 } as const
 
-export type ProviderScalarFieldEnum = (typeof ProviderScalarFieldEnum)[keyof typeof ProviderScalarFieldEnum]
+export type DoctorScalarFieldEnum = (typeof DoctorScalarFieldEnum)[keyof typeof DoctorScalarFieldEnum]
+
+
+export const DepartmentScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  description: 'description',
+  createdAt: 'createdAt'
+} as const
+
+export type DepartmentScalarFieldEnum = (typeof DepartmentScalarFieldEnum)[keyof typeof DepartmentScalarFieldEnum]
 
 
 export const AppointmentScalarFieldEnum = {
   id: 'id',
+  appointmentId: 'appointmentId',
   appointmentDate: 'appointmentDate',
+  appointmentTime: 'appointmentTime',
   reason: 'reason',
   status: 'status',
-  providerId: 'providerId',
+  patientId: 'patientId',
+  doctorId: 'doctorId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const

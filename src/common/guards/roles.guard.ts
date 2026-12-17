@@ -30,7 +30,7 @@ export class RolesGuard implements CanActivate {
     // console.log(context);
 
     const userRole = request.headers['x-user-role'];
-    console.log('userRole: ', userRole);
+    console.log('userRole --> x-user-role : ', userRole);
 
     if (!UserRole) {
       throw new ForbiddenException('User role is required');

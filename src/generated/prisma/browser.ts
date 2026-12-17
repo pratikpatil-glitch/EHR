@@ -23,10 +23,15 @@ export * from './enums.js';
  */
 export type Patient = Prisma.PatientModel
 /**
- * Model provider
+ * Model Doctor
  * 
  */
-export type provider = Prisma.providerModel
+export type Doctor = Prisma.DoctorModel
+/**
+ * Model Department
+ * 
+ */
+export type Department = Prisma.DepartmentModel
 /**
  * Model Appointment
  * 

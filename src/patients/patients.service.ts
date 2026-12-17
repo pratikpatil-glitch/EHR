@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma.service.js';
 
 import { CreatePatientDto } from './dto/create-patient.dto.js';
 import { UpdatePatientDto } from './dto/update-patient.dto.js';
+import { FindPatientsQueryDto } from './dto/find-patients-query.dto.js';
 
 @Injectable()
 export class PatientsService {
@@ -33,8 +34,61 @@ export class PatientsService {
   }
 
   // GET ALL
-  async findAll() {
-    return this.prisma.patient.findMany();
+  async findAll(query: FindPatientsQueryDto) {
+    // Pagination
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+
+    const skip = (page - 1) * 10;
+
+    const where = {
+      ...(query.gender && { gender: query.gender }),
+
+      ...(query.search && {
+        OR: [
+          {
+            firstName: {
+              contains: query.search,
+              mode: 'insensitive' as const,
+            },
+          },
+          {
+            lastName: {
+              contains: query.search,
+              mode: 'insensitive' as const,
+            },
+          },
+          {
+            email: {
+              contains: query.search,
+              mode: 'insensitive' as const,
+            },
+          },
+        ],
+      }),
+    };
+
+    const [patients, total] = await Promise.all([
+      this.prisma.patient.findMany({
+        where,
+        skip,
+        take: limit,
+      }),
+
+      this.prisma.patient.count({
+        where,
+      }),
+    ]);
+
+    return {
+      data: patients,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
   }
 
   async findOne(id: string) {

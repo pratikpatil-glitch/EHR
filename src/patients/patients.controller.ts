@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { PatientsService } from './patients.service.js';
@@ -15,20 +16,16 @@ import { UpdatePatientDto } from './dto/update-patient.dto.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
 import { Roles } from '../common/decorators/roles.decorator.js';
 import { UserRole } from '../common/enums/user-role.enum.js';
-import { CurrentUser } from '../common/decorators/current-user.decorator.js';
+import { FindPatientsQueryDto } from './dto/find-patients-query.dto.js';
 
 @Controller('patients')
 @UseGuards(RolesGuard)
 export class PatientsController {
   constructor(private patientsService: PatientsService) {}
 
-  // @Get()
-  // header(@Req() request: Request) {
-  //   console.log(request.headers);
-  // }
-
   // CREATE
   @Post()
+  @Roles(UserRole.ADMIN, UserRole.DOCTOR, UserRole.RECEPTIONIST)
   create(@Body() data: CreatePatientDto) {
     return this.patientsService.create(data);
   }
@@ -36,8 +33,8 @@ export class PatientsController {
   // GET ALL
   @Get()
   @Roles(UserRole.ADMIN, UserRole.DOCTOR, UserRole.RECEPTIONIST)
-  findAll() {
-    return this.patientsService.findAll();
+  findAll(@Query() query: FindPatientsQueryDto) {
+    return this.patientsService.findAll(query);
   }
 
   // GET one

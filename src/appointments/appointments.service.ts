@@ -1,94 +1,346 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../prisma.service.js';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ConflictException,
+} from '@nestjs/common';
 
-import { CreateAppoitmentsDto } from './dto/create-appoitments.dto.js';
-import { UpdateAppoitmentsDto } from './dto/update-appoitments.dto.js';
+import { PrismaService } from '../prisma.service.js';
+import { CreateAppointmentDto } from './dto/create-appointment.dto.js';
+import { UpdateAppoitmentsDto } from './dto/update-appointment.dto.js';
+import { FindAppointmentsQueryDto } from './dto/find-appointments-query.dto.js';
 
 @Injectable()
 export class AppointmentsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) {}
 
-  // CREATE APPOINTMENT
-  async create(data: CreateAppoitmentsDto) {
-    const provider = await this.prisma.provider.findUnique({
-      where: { id: data.providerId },
+  // Convert date string into Date object
+  private toAppointmentDate(date: string): Date {
+    // Check date follows YYYY-MM-DD format:  Example: 2026-12-20
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      throw new BadRequestException('Date must be in YYYY-MM-DD format');
+    }
+
+    // Convert string into Date object: UTC time
+    const parsed = new Date(`${date}T00:00:00.000Z`);
+
+    // Check whether the date is actually valid
+    // Example: 2026-15-40 is not a valid date
+    if (
+      Number.isNaN(parsed.getTime()) ||
+      parsed.toISOString().slice(0, 10) !== date
+    ) {
+      throw new BadRequestException('Invalid appointment date');
+    }
+
+    // Return the valid Date object
+    return parsed;
+  }
+
+  // Check whether patient and doctor exist
+  private async validatePatientAndDoctor(patientId: string, doctorId: string) {
+    // Find patient
+    const patient = await this.prisma.patient.findUnique({
+      where: { id: patientId },
     });
 
-    if (!provider) {
-      throw new NotFoundException('provider not found');
+    // Find doctor
+    const doctor = await this.prisma.doctor.findUnique({
+      where: { doctorId },
+    });
+
+    if (!patient) {
+      throw new NotFoundException('Patient not found');
     }
+
+    if (!doctor) {
+      throw new NotFoundException('Doctor not found');
+    }
+  }
+
+  // Check whether patient or doctor already has an appointment
+  private async checkTimeConflict(
+    doctorId: string,
+    patientId: string,
+    appointmentDate: Date,
+    appointmentTime: string,
+    excludeAppointmentId?: string,
+  ) {
+    // Search for an existing appointment
+    const conflict = await this.prisma.appointment.findFirst({
+      where: {
+        // Check the same doctor, patient, date, time
+        doctorId,
+        patientId,
+        appointmentDate,
+        appointmentTime,
+
+        // Ignore cancelled appointments
+        status: {
+          not: 'CANCELLED',
+        },
+
+        // If we are updating an appointment, ignore that same (currently updating appoinments) appointment and check others time , date ...
+        // so it does not conflict with itself.
+        ...(excludeAppointmentId
+          ? {
+              NOT: {
+                appointmentId: excludeAppointmentId,
+              },
+            }
+          : {}),
+      },
+    });
+
+    // If an existing appointment is found,
+    // return a conflict error
+    if (conflict) {
+      throw new ConflictException(
+        'This patient or doctor already has an appointment at this date and time',
+      );
+    }
+  }
+
+  // 1. Book Appointment
+  async create(data: CreateAppointmentDto) {
+    const {
+      patientId,
+      doctorId,
+      appointmentDate,
+      appointmentTime,
+      reason,
+      status,
+    } = data;
+
+    // check patient and doctor is valid
+    await this.validatePatientAndDoctor(patientId, doctorId);
+
+    // convert date in proper format
+    const date = this.toAppointmentDate(appointmentDate);
+
+    // check the existing appoinments which are in same time or not
+    await this.checkTimeConflict(doctorId, patientId, date, appointmentTime);
 
     return this.prisma.appointment.create({
       data: {
-        appointmentDate: new Date(data.appointmentDate),
-        reason: data.reason,
-        providerId: data.providerId,
+        patientId,
+        doctorId,
+        appointmentDate: date,
+        appointmentTime,
+        reason,
+        status: status ?? 'SCHEDULED',
       },
       include: {
-        provider: true,
+        patient: true,
+        doctor: {
+          include: {
+            department: true,
+          },
+        },
       },
     });
   }
 
-  // GET ALL APPOINTMENTS
-  async findAll() {
+  // Get All Appointments
+  async findAll(query: FindAppointmentsQueryDto) {
     return this.prisma.appointment.findMany({
+      where: query.status
+        ? {
+            status: query.status,
+          }
+        : {},
       include: {
-        provider: true,
+        patient: true,
+        doctor: {
+          include: {
+            department: true,
+          },
+        },
       },
+      orderBy: [{ appointmentDate: 'asc' }, { appointmentTime: 'asc' }],
     });
   }
 
-  // GET SINGLE APPOINTMENTS
-  async findOne(id: string) {
+  // Get Appointment By UUID
+  async findOne(appointmentId: string) {
     const appointment = await this.prisma.appointment.findUnique({
-      where: { id },
+      where: { appointmentId },
       include: {
-        provider: true,
+        patient: true,
+        doctor: {
+          include: {
+            department: true,
+          },
+        },
       },
     });
 
     if (!appointment) {
-      throw new NotFoundException('Appointement not found');
+      throw new NotFoundException('Appointment not found');
     }
 
     return appointment;
   }
 
-  // UPDATE APPOIN
-  async update(id: string, data: UpdateAppoitmentsDto) {
-    await this.findOne(id);
+  // 4. Update Appointment
+  async update(appointmentId: string, data: UpdateAppoitmentsDto) {
+    const existingAppointment = await this.prisma.appointment.findUnique({
+      where: { appointmentId },
+    });
 
-    if (data.providerId) {
-      const provider = await this.prisma.provider.findUnique({
-        where: { id: data.providerId },
-      });
-
-      if (!provider) {
-        throw new NotFoundException('Provider not found');
-      }
+    if (!existingAppointment) {
+      throw new NotFoundException('Appointment not found');
     }
 
+    if (existingAppointment.status === 'CANCELLED') {
+      throw new BadRequestException('Cancelled appointments cannot be updated');
+    }
+
+    if (existingAppointment.status === 'COMPLETED') {
+      throw new BadRequestException('Completed appointments cannot be updated');
+    }
+
+    const patientId = existingAppointment.patientId;
+    const doctorId = existingAppointment.doctorId;
+
+    //
+    const date = data.appointmentDate
+      ? this.toAppointmentDate(data.appointmentDate)
+      : existingAppointment.appointmentDate;
+
+    const appointmentTime =
+      data.appointmentTime ?? existingAppointment.appointmentTime;
+
+    if (data.patientId || data.doctorId) {
+      await this.validatePatientAndDoctor(patientId, doctorId);
+    }
+
+    await this.checkTimeConflict(
+      doctorId,
+      patientId,
+      date,
+      appointmentTime,
+      appointmentId,
+    );
+
     return this.prisma.appointment.update({
-      where: { id },
+      where: { appointmentId },
       data: {
-        ...data,
-        ...(data.appointmentDate && {
-          appointmentDate: new Date(data.appointmentDate),
-        }),
+        patientId: data.patientId,
+        doctorId: data.doctorId,
+        appointmentDate: date,
+        appointmentTime,
+        reason: data.reason,
+        status: data.status,
       },
       include: {
-        provider: true,
+        patient: true,
+        doctor: {
+          include: {
+            department: true,
+          },
+        },
       },
     });
   }
 
-  // DELETE APPO
-  async remove(id: string) {
-    await this.findOne(id);
+  // 5. Cancel Appointment
+  async cancel(appointmentId: string) {
+    const appointment = await this.prisma.appointment.findUnique({
+      where: { appointmentId },
+    });
 
-    return this.prisma.appointment.delete({
-      where: { id },
+    if (!appointment) {
+      throw new NotFoundException('Appointment not found');
+    }
+
+    if (appointment.status === 'CANCELLED') {
+      throw new BadRequestException('Appointment is already cancelled');
+    }
+
+    if (appointment.status === 'COMPLETED') {
+      throw new BadRequestException(
+        'Completed appointments cannot be cancelled',
+      );
+    }
+
+    return this.prisma.appointment.update({
+      where: { appointmentId },
+      data: {
+        status: 'CANCELLED',
+      },
+      include: {
+        patient: true,
+        doctor: true,
+      },
+    });
+  }
+
+  // 6. Get Appointments By Patient
+  async findByPatient(patientId: string) {
+    const patient = await this.prisma.patient.findUnique({
+      where: { id: patientId },
+    });
+
+    if (!patient) {
+      throw new NotFoundException('Patient not found');
+    }
+
+    return this.prisma.appointment.findMany({
+      where: { patientId },
+      include: {
+        doctor: {
+          include: {
+            department: true,
+          },
+        },
+      },
+      orderBy: {
+        appointmentDate: 'desc',
+      },
+    });
+  }
+
+  // 7. Get Appointments By Doctor
+  async findByDoctor(doctorId: string) {
+    const doctor = await this.prisma.doctor.findUnique({
+      where: { doctorId },
+    });
+
+    if (!doctor) {
+      throw new NotFoundException('Doctor not found');
+    }
+
+    return this.prisma.appointment.findMany({
+      where: { doctorId },
+      include: {
+        patient: true,
+      },
+      orderBy: {
+        appointmentDate: 'desc',
+      },
+    });
+  }
+
+  // 8. Get Appointments By Date
+  async findByDate(dateString: string) {
+    const date = this.toAppointmentDate(dateString);
+
+    return this.prisma.appointment.findMany({
+      where: {
+        appointmentDate: date,
+      },
+      include: {
+        patient: true,
+        doctor: {
+          include: {
+            department: true,
+          },
+        },
+      },
+      orderBy: {
+        appointmentTime: 'asc',
+      },
     });
   }
 }

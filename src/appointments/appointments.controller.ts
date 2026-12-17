@@ -1,51 +1,63 @@
 import {
-  Body,
   Controller,
-  Delete,
-  Get,
-  Param,
-  ParseUUIDPipe,
-  Patch,
   Post,
+  Get,
+  Patch,
+  Body,
+  Param,
+  Query,
+  ParseUUIDPipe,
 } from '@nestjs/common';
+
 import { AppointmentsService } from './appointments.service.js';
-import { CreateAppoitmentsDto } from './dto/create-appoitments.dto.js';
-import { UpdateAppoitmentsDto } from './dto/update-appoitments.dto.js';
+import { CreateAppointmentDto } from './dto/create-appointment.dto.js';
+import { UpdateAppoitmentsDto } from './dto/update-appointment.dto.js';
+import { FindAppointmentsQueryDto } from './dto/find-appointments-query.dto.js';
 
 @Controller('appointments')
 export class AppointmentsController {
-  constructor(private appointmentService: AppointmentsService) {}
+  constructor(private readonly appointmentsService: AppointmentsService) {}
 
-  // CREATE
   @Post()
-  create(@Body() data: CreateAppoitmentsDto) {
-    return this.appointmentService.create(data);
+  create(@Body() data: CreateAppointmentDto) {
+    return this.appointmentsService.create(data);
   }
 
-  // GET ALL
   @Get()
-  findAll() {
-    return this.appointmentService.findAll();
+  findAll(@Query() query: FindAppointmentsQueryDto) {
+    return this.appointmentsService.findAll(query);
   }
 
-  // GET SINGLE
-  @Get('id')
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.appointmentService.findOne(id);
+  @Get('patient/:patientId')
+  findByPatient(@Param('patientId', ParseUUIDPipe) patientId: string) {
+    return this.appointmentsService.findByPatient(patientId);
   }
 
-  // UPADTE
-  @Patch(':id')
+  @Get('doctor/:doctorId')
+  findByDoctor(@Param('doctorId', ParseUUIDPipe) doctorId: string) {
+    return this.appointmentsService.findByDoctor(doctorId);
+  }
+
+  @Get('date/:date')
+  findByDate(@Param('date') date: string) {
+    return this.appointmentsService.findByDate(date);
+  }
+
+  @Patch(':appointmentId/cancel')
+  cancel(@Param('appointmentId', ParseUUIDPipe) appointmentId: string) {
+    return this.appointmentsService.cancel(appointmentId);
+  }
+
+  @Get(':appointmentId')
+  findOne(@Param('appointmentId', ParseUUIDPipe) appointmentId: string) {
+    return this.appointmentsService.findOne(appointmentId);
+  }
+
+  @Patch(':appointmentId')
   update(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('appointmentId', ParseUUIDPipe) appointmentId: string,
     @Body() data: UpdateAppoitmentsDto,
   ) {
-    return this.appointmentService.update(id, data);
-  }
-
-  // DELETE
-  @Delete('id')
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.appointmentService.remove(id);
+    return this.appointmentsService.update(appointmentId, data);
   }
 }

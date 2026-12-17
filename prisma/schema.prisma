@@ -17,6 +17,13 @@ enum Gender {
   FEMALE
 }
 
+enum AppointmentStatus {
+  SCHEDULED
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
 model Patient {
   id        String   @id @default(uuid())
   firstName String
@@ -25,30 +32,66 @@ model Patient {
   gender    Gender
   phone     String
   email     String   @unique
-}
 
-model provider {
-  id             String   @id @default(uuid())
-  firstName      String
-  lastName       String
-  email          String   @unique
-  phone          String
-  specialization String
-  created        DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
+  // One patient can have multiple appointments.
+  // ONE -> MANY
   appointments Appointment[]
 }
 
-model Appointment {
-  id              String   @id @default(uuid())
-  appointmentDate DateTime
-  reason          String?
-  status          String   @default("SCHEDULED")
+model Doctor {
+  id             Int    @id @default(autoincrement())
+  doctorId       String @unique @default(uuid())
+  firstName      String
+  lastName       String
+  email          String @unique
+  phone          String
+  specialization String
 
-  providerId String
-  provider   provider @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  departmentId Int
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+
+  // One doctor can have multiple appointments
+  // ONE -> MANY
+  appointments Appointment[]
+}
+
+model Department {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+
+  // One department can have multiple doctors
+  // ONE -> MANY
+  doctors Doctor[]
+}
+
+model Appointment {
+  id              String            @id @default(uuid())
+  appointmentId   String            @unique @default(uuid())
+  appointmentDate DateTime
+  appointmentTime String
+  reason          String?
+  status          AppointmentStatus @default(SCHEDULED)
+
+  // Connects appointment to one patient
+  patientId String
+  patient   Patient @relation(fields: [patientId], references: [id], onDelete: Restrict)
+
+  //connects appoinments to one Doctor
+  doctorId String
+  doctor   Doctor @relation(fields: [doctorId], references: [doctorId], onDelete: Restrict)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+
+// patient ---> APPO
+// doctor -----> Appo
+// Dcotor ---> depa & appo
+// dep ---> doc
+// app -> pat & doc
