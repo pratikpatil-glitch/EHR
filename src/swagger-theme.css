@@ -1,0 +1,51 @@
+/* Main Swagger background */
+.swagger-ui {
+  background-color: #ffffff;
+}
+
+/* Top navigation bar */
+.swagger-ui .topbar {
+  background-color: #ffffff;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+/* Main text */
+.swagger-ui,
+.swagger-ui .info,
+.swagger-ui .opblock-tag,
+.swagger-ui .parameter__name,
+.swagger-ui .response-col_status {
+  color: #1f2937;
+}
+
+/* API operation sections */
+.swagger-ui .opblock {
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+}
+
+/* API operation headings */
+.swagger-ui .opblock .opblock-summary {
+  background-color: #f9fafb;
+}
+
+/* Input fields */
+.swagger-ui input,
+.swagger-ui textarea,
+.swagger-ui select {
+  background-color: #ffffff;
+  color: #111827;
+  border: 1px solid #d1d5db;
+}
+
+/* Response section */
+.swagger-ui .responses-wrapper {
+  background-color: #ffffff;
+}
+
+/* Code blocks */
+.swagger-ui .highlight-code,
+.swagger-ui .microlight {
+  background-color: #f3f4f6;
+  color: #111827;
+}

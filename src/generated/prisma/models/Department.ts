@@ -350,10 +350,6 @@ export type DepartmentUpdateOneRequiredWithoutDoctorsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.DepartmentUpdateToOneWithWhereWithoutDoctorsInput, Prisma.DepartmentUpdateWithoutDoctorsInput>, Prisma.DepartmentUncheckedUpdateWithoutDoctorsInput>
 }
 
-export type NullableStringFieldUpdateOperationsInput = {
-  set?: string | null
-}
-
 export type DepartmentCreateWithoutDoctorsInput = {
   name: string
   description?: string | null

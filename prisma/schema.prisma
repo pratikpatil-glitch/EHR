@@ -12,6 +12,13 @@ datasource db {
   provider = "postgresql"
 }
 
+enum UserRole {
+  ADMIN
+  DOCTOR
+  RECEPTIONIST
+  PATIENT
+}
+
 enum Gender {
   MALE
   FEMALE
@@ -33,6 +40,10 @@ model Patient {
   phone     String
   email     String   @unique
 
+  // Connect Patient profile with User account
+  userId String? @unique
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
   // One patient can have multiple appointments.
   // ONE -> MANY
   appointments Appointment[]
@@ -46,6 +57,10 @@ model Doctor {
   email          String @unique
   phone          String
   specialization String
+
+  // Connect Doctor profile with User account
+  userId String? @unique
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -89,6 +104,90 @@ model Appointment {
   updatedAt DateTime @updatedAt
 }
 
+model User {
+  id           String   @id @default(uuid())
+  firstName    String
+  lastName     String
+  email        String   @unique
+  passwordHash String
+  role         UserRole @default(PATIENT)
+
+  // One User can have one Patient profile
+  patient Patient?
+
+  // One User can have one Doctor profile
+  doctor Doctor?
+
+  // One User can have multiple Refresh Tokens
+  refreshTokens RefreshToken[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  notifications Notification[]
+  auditLogs     AuditLog[]
+}
+
+model LoggedOutToken {
+  id        String   @id @default(uuid())
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String // User who owns this refresh token
+  tokenHash String    @unique // Store SHA-256 hash, never store the original token
+  expiresAt DateTime // Refresh token expiration date
+  revokedAt DateTime? // Null means active; timestamp means revoked
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade) // Connect refresh token with User
+
+  createdAt DateTime @default(now())
+
+  // Helps find tokens belonging to a user
+  @@index([userId])
+  // Helps clean up expired tokens
+  @@index([expiresAt])
+}
+
+model Notification {
+  notificationId String    @id @default(uuid())
+  userId         String
+  appointmentId  String?
+  type           String
+  subject        String
+  message        String
+  status         String    @default("PENDING")
+  sentAt         DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([appointmentId])
+  @@index([status])
+}
+
+model AuditLog {
+  auditLogId String   @id @default(uuid())
+  userId     String?
+  action     String
+  entity     String
+  entityId   String?
+  details    Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
 
 // patient ---> APPO
 // doctor -----> Appo

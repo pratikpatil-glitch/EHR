@@ -61,3 +61,28 @@ export type Department = Prisma.DepartmentModel
  * 
  */
 export type Appointment = Prisma.AppointmentModel
+/**
+ * Model User
+ * 
+ */
+export type User = Prisma.UserModel
+/**
+ * Model LoggedOutToken
+ * 
+ */
+export type LoggedOutToken = Prisma.LoggedOutTokenModel
+/**
+ * Model RefreshToken
+ * 
+ */
+export type RefreshToken = Prisma.RefreshTokenModel
+/**
+ * Model Notification
+ * 
+ */
+export type Notification = Prisma.NotificationModel
+/**
+ * Model AuditLog
+ * 
+ */
+export type AuditLog = Prisma.AuditLogModel

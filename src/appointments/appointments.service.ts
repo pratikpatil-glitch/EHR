@@ -9,10 +9,14 @@ import { PrismaService } from '../prisma.service.js';
 import { CreateAppointmentDto } from './dto/create-appointment.dto.js';
 import { UpdateAppoitmentsDto } from './dto/update-appointment.dto.js';
 import { FindAppointmentsQueryDto } from './dto/find-appointments-query.dto.js';
+import { AppointmentEventsService } from '../events/appointment-events.service.js';
 
 @Injectable()
 export class AppointmentsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly appointmentEvents: AppointmentEventsService,
+  ) {}
 
   // Convert date string into Date object
   private toAppointmentDate(date: string): Date {
@@ -80,6 +84,9 @@ export class AppointmentsService {
           not: 'CANCELLED',
         },
 
+        // Check doctor conflict OR patient conflict
+        OR: [{ doctorId }, { patientId }],
+
         // If we are updating an appointment, ignore that same (currently updating appoinments) appointment and check others time , date ...
         // so it does not conflict with itself.
         ...(excludeAppointmentId
@@ -121,7 +128,8 @@ export class AppointmentsService {
     // check the existing appoinments which are in same time or not
     await this.checkTimeConflict(doctorId, patientId, date, appointmentTime);
 
-    return this.prisma.appointment.create({
+    // Step 1: Save appointment in PostgreSQL
+    const appointment = await this.prisma.appointment.create({
       data: {
         patientId,
         doctorId,
@@ -139,6 +147,17 @@ export class AppointmentsService {
         },
       },
     });
+
+    // Step 2: Publish appointment.created event in Redis
+    await this.appointmentEvents.publishAppointmentCreated({
+      appointmentId: appointment.appointmentId,
+      patientId: appointment.patientId,
+      doctorId: appointment.doctorId,
+      appointmentDate: appointment.appointmentDate.toISOString(),
+      appointmentTime: appointment.appointmentTime,
+    });
+
+    return appointment;
   }
 
   // Get All Appointments
@@ -200,8 +219,9 @@ export class AppointmentsService {
       throw new BadRequestException('Completed appointments cannot be updated');
     }
 
-    const patientId = existingAppointment.patientId;
-    const doctorId = existingAppointment.doctorId;
+    // Use updated values if provided, otherwise use existing values
+    const patientId = data.patientId ?? existingAppointment.patientId;
+    const doctorId = data.doctorId ?? existingAppointment.doctorId;
 
     //
     const date = data.appointmentDate

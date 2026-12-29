@@ -7,7 +7,7 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
-import { Observable } from 'rxjs';
+
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -29,10 +29,10 @@ export class RolesGuard implements CanActivate {
     const request = context.switchToHttp().getRequest();
     // console.log(context);
 
-    const userRole = request.headers['x-user-role'];
+    const userRole = request.user?.role;
     console.log('userRole --> x-user-role : ', userRole);
 
-    if (!UserRole) {
+    if (!userRole) {
       throw new ForbiddenException('User role is required');
     }
 

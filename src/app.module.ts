@@ -20,6 +20,12 @@ import { LoggingInterceptor } from './common/interceptors/logging.interceptor.js
 import { TransformResponseInterceptor } from './common/interceptors/transform-response.interceptor.js';
 import { DoctorsModule } from './doctors/doctors.module.js';
 import { DepartmentsModule } from './departments/departments.module.js';
+import { AuthModule } from './auth/auth.module.js';
+import { AdminModule } from './admin/admin.module.js';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { RedisModule } from './redis/redis.module.js';
+import { EventsModule } from './events/events.module.js';
 
 @Module({
   imports: [
@@ -29,22 +35,30 @@ import { DepartmentsModule } from './departments/departments.module.js';
     AppointmentsModule,
     DoctorsModule,
     DepartmentsModule,
+    AuthModule,
+    AdminModule,
+    ThrottlerModule.forRoot({
+      // Rate Limiting ,
+      throttlers: [{ ttl: 60000, limit: 100 }],
+    }),
+    RedisModule,
+    EventsModule,
   ],
   controllers: [AppController],
   providers: [
     AppService,
     { provide: APP_INTERCEPTOR, useClass: LoggingInterceptor },
     { provide: APP_INTERCEPTOR, useClass: TransformResponseInterceptor },
+    { provide: APP_GUARD, useClass: ThrottlerGuard }, // 	Registers a guard globally., 	Checks request limits before the controller executes.
   ],
 })
 
 // Application level middleware. MiddlewareConsumer is an object it used to register the middleware
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(RequestLoggerMiddleware).forRoutes(
-      PatientsController,
-      AppointmentsController,
-    );
+    consumer
+      .apply(RequestLoggerMiddleware)
+      .forRoutes(PatientsController, AppointmentsController);
 
     // prevents form  specific routes.
     // .exclude('auth/login')
