@@ -7,6 +7,8 @@ import {
 
 import { Redis } from 'ioredis';
 import { RedisService } from '../redis/redis.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import { AuditLogsService } from '../audit-logs/audit-logs.service.js';
 
 export interface AppointmentCreatedEvent {
   appointmentId: string;
@@ -18,14 +20,18 @@ export interface AppointmentCreatedEvent {
 
 @Injectable()
 export class AppointmentEventsService implements OnModuleInit, OnModuleDestroy {
-  private readonly logger = new Logger(AppointmentEventsService.name);   //name: appointment.created or any
+  private readonly logger = new Logger(AppointmentEventsService.name); //name: appointment.created or any
 
   // 3 Redis clients
   private publisher: Redis;
   private notificationSubscriber: Redis;
   private auditSubscriber: Redis;
 
-  constructor(private readonly redisService: RedisService) {
+  constructor(
+    private readonly redisService: RedisService,
+    private readonly notificationsService: NotificationsService,
+    private readonly auditLogsService: AuditLogsService,
+  ) {
     this.publisher = this.redisService.getClient();
 
     // Separate Redis connections for subscribers
@@ -38,13 +44,15 @@ export class AppointmentEventsService implements OnModuleInit, OnModuleDestroy {
     // Listen for appointment events
     this.notificationSubscriber.on('message', (channel, message) => {
       if (channel === 'appointment.created') {
-        this.handleNotification(message);
+        // Process notification asynchronously
+        void this.handleNotification(message);
       }
     });
 
     this.auditSubscriber.on('message', (channel, message) => {
       if (channel === 'appointment.created') {
-        this.handleAudit(message);
+        // Process audit log asynchronously
+        void this.handleAudit(message);
       }
     });
 
@@ -66,25 +74,38 @@ export class AppointmentEventsService implements OnModuleInit, OnModuleDestroy {
   }
 
   // Notification subscriber
-  private handleNotification(message: string) {
-    const event = JSON.parse(message);
+  private async handleNotification(message: string) {
+    try {
+      // Convert Redis message into JavaScript object
+      const event: AppointmentCreatedEvent = JSON.parse(message);
 
-    this.logger.log(
-      `Notification received for appointment: ${event.appointmentId}`,
-    );
+      // Save notification in PostgreSQL
+      await this.notificationsService.createAppointmentNotification(event);
 
-    // Next: Send confirmation email
+      this.logger.log(
+        `Notification processed for appointment: ${event.appointmentId}`,
+      );
+    } catch (error) {
+      // Log error if notification processing fails
+      this.logger.error('Notification processing failed', error);
+    }
   }
 
   // Audit subscriber
-  private handleAudit(message: string) {
-    const event = JSON.parse(message);
+  private async handleAudit(message: string) {
+    try {
+      const event: AppointmentCreatedEvent = JSON.parse(message);
 
-    this.logger.log(
-      `Audit event received for appointment: ${event.appointmentId}`,
-    );
+      // Save audit log in PostgreSQL
+      await this.auditLogsService.createAppointmentAuditLog(event);
 
-    // Next: Save activity in Audit Logs
+      this.logger.log(
+        `Audit event received for appointment: ${event.appointmentId}`,
+      );
+    } catch (error) {
+      // Log error if audit processing fails
+      this.logger.error('Audit processing failed', error);
+    }
   }
 
   async onModuleDestroy() {

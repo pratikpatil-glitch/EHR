@@ -25,9 +25,25 @@ export class PatientsService {
       throw new ConflictException('Email already exists');
     }
 
+    // Step 2: Find the User account created during signup
+    const user = await this.prisma.user.findUnique({
+      where: {
+        email: data.email,
+      },
+    });
+
+    // Stop if the User account does not exist
+    if (!user) {
+      throw new NotFoundException(
+        'User account not found. Please signup first.',
+      );
+    }
+
     return this.prisma.patient.create({
       data: {
         ...data,
+        // Connect Patient with the existing User account
+        userId: user.id,
         DOB: new Date(data.DOB),
       },
     });
