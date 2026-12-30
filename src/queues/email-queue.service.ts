@@ -122,6 +122,9 @@ export class EmailQueueService implements OnModuleInit, OnModuleDestroy {
     // Calculate reminder time: 24 hours before appointment
     const reminderTime = appointmentDateTime.getTime() - 24 * 60 * 60 * 1000;
 
+    // 3 minutes before appointment
+    // const reminderTime = appointmentDateTime.getTime() - 4 * 60 * 1000;
+
     // Calculate how long BullMQ should wait
     const delay = reminderTime - Date.now();
 

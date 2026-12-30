@@ -5,11 +5,25 @@ import helmet from 'helmet';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { readFileSync } from 'fs';
 
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import express from 'express';
+
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   // Helmet Security Middleware
-  app.use(helmet());
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+          'script-src': ["'self'", "'unsafe-inline'"],
+          'style-src': ["'self'", "'unsafe-inline'"],
+        },
+      },
+    }),
+  );
 
   // CORS
   app.enableCors({
@@ -37,6 +51,10 @@ async function bootstrap() {
     }),
   );
 
+  // Serve Swagger CSS and JS
+  const currentDirectory = dirname(fileURLToPath(import.meta.url));
+  app.use('/swagger-assets', express.static(join(currentDirectory, 'swagger')));
+
   // Swagger configuration
   const config = new DocumentBuilder()
     .setTitle('EHR API')
@@ -49,7 +67,20 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, config);
 
   // Open Swagger UI at /api-docs
-  SwaggerModule.setup('api-docs', app, document);
+  SwaggerModule.setup('api-docs', app, document, {
+    customSiteTitle: 'EHR API Documentation',
+
+    customCssUrl: '/swagger-assets/swagger.css',
+
+    customJs: '/swagger-assets/swagger.js',
+
+    swaggerOptions: {
+      persistAuthorization: true,
+      docExpansion: 'none',
+      filter: true,
+      displayRequestDuration: true,
+    },
+  });
 
   await app.listen(process.env.PORT ?? 3000);
 }

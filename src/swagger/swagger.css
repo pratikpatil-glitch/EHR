@@ -1,0 +1,570 @@
+
+/* =========================================
+   EHR SWAGGER - VS CODE LEFT SIDEBAR
+========================================= */
+
+:root {
+  --ehr-sidebar-width: 300px;
+
+  --vscode-bg: #1e1e1e;
+  --vscode-sidebar: #252526;
+  --vscode-panel: #181818;
+  --vscode-hover: #2a2d2e;
+  --vscode-active: #37373d;
+  --vscode-border: #3c3c3c;
+
+  --vscode-text: #cccccc;
+  --vscode-muted: #858585;
+  --vscode-blue: #007acc;
+  --vscode-accent: #3794ff;
+}
+
+/* =========================================
+   GLOBAL
+========================================= */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--vscode-bg) !important;
+  color: var(--vscode-text);
+  font-family: "Segoe UI", Arial, sans-serif;
+}
+
+/* =========================================
+   LEFT SIDEBAR
+========================================= */
+
+#ehr-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+
+  width: var(--ehr-sidebar-width);
+  height: 100vh;
+
+  display: flex;
+  flex-direction: column;
+
+  padding: 0 0 16px;
+
+  background: var(--vscode-sidebar);
+  color: var(--vscode-text);
+
+  border-right: 1px solid var(--vscode-border);
+
+  z-index: 10000;
+  overflow-y: auto;
+
+  transform: translateX(0);
+  transition: transform 0.25s ease;
+}
+
+#ehr-sidebar.closed {
+  transform: translateX(-100%);
+}
+
+/* Sidebar header */
+
+.ehr-sidebar-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+
+  min-height: 48px;
+
+  display: flex;
+  align-items: center;
+
+  padding: 0 12px 0 58px;
+
+  background: var(--vscode-sidebar);
+  border-bottom: 1px solid var(--vscode-border);
+}
+
+.ehr-sidebar-title {
+  margin: 0;
+
+  color: #bbbbbb;
+
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+/* =========================================
+   HAMBURGER BUTTON
+========================================= */
+
+#ehr-menu-btn {
+  position: fixed;
+  top: 8px;
+  left: 10px;
+
+  width: 36px;
+  height: 34px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  color: #cccccc;
+  background: transparent;
+
+  border: 1px solid transparent;
+  border-radius: 4px;
+
+  font-size: 20px;
+  cursor: pointer;
+
+  z-index: 10002;
+
+  transition:
+    background 0.2s ease,
+    left 0.25s ease;
+}
+
+#ehr-menu-btn:hover {
+  background: #37373d;
+  border-color: var(--vscode-border);
+}
+
+body.ehr-sidebar-closed #ehr-menu-btn {
+  left: 10px;
+}
+
+/* =========================================
+   MAIN SWAGGER CONTENT
+========================================= */
+
+#swagger-ui {
+  width: calc(100% - var(--ehr-sidebar-width));
+  min-height: 100vh;
+
+  margin: 0 0 0 var(--ehr-sidebar-width);
+  padding: 20px 25px;
+
+  background: var(--vscode-bg);
+  color: var(--vscode-text);
+
+  transition:
+    width 0.25s ease,
+    margin-left 0.25s ease;
+}
+
+/* Sidebar closed */
+
+body.ehr-sidebar-closed #swagger-ui {
+  width: 100%;
+  margin-left: 0;
+}
+
+#swagger-ui .wrapper {
+  max-width: none;
+  padding: 0;
+}
+
+/* =========================================
+   SIDEBAR NAVIGATION
+========================================= */
+
+#ehr-navigation {
+  padding: 12px 0;
+}
+
+.ehr-module {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+}
+
+/* Module header */
+
+.ehr-module-header {
+  width: 100%;
+  min-height: 30px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 5px 16px 5px 20px;
+
+  color: #cccccc;
+  background: transparent;
+
+  border: none;
+  text-align: left;
+
+  font-size: 13px;
+  font-weight: 500;
+
+  cursor: pointer;
+}
+
+.ehr-module-header:hover {
+  background: var(--vscode-hover);
+}
+
+.ehr-module-arrow {
+  color: #858585;
+  font-size: 9px;
+  transition: transform 0.2s ease;
+}
+
+.ehr-module.expanded .ehr-module-arrow {
+  transform: rotate(90deg);
+}
+
+/* Endpoint list */
+
+.ehr-endpoints {
+  display: none;
+  padding: 2px 0 5px 12px;
+  background: transparent;
+}
+
+.ehr-module.expanded .ehr-endpoints {
+  display: block;
+}
+
+/* Endpoint button */
+
+.ehr-endpoint {
+  width: 100%;
+  min-height: 29px;
+
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  padding: 5px 10px 5px 25px;
+  margin: 1px 0;
+
+  color: #bdbdbd;
+  background: transparent;
+
+  border: none;
+  border-radius: 0;
+
+  text-align: left;
+
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 11px;
+
+  cursor: pointer;
+}
+
+.ehr-endpoint:hover {
+  color: white;
+  background: var(--vscode-hover);
+}
+
+.ehr-endpoint.active {
+  color: white;
+  background: #094771;
+  border-left: 2px solid var(--vscode-accent);
+}
+
+.ehr-endpoint-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* =========================================
+   HTTP METHOD COLORS
+========================================= */
+
+.ehr-method {
+  min-width: 43px;
+  padding: 2px 4px;
+
+  background: transparent;
+
+  font-family: Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+
+  text-align: center;
+}
+
+.ehr-method.get {
+  color: #4ec9b0;
+}
+
+.ehr-method.post {
+  color: #dcdcaa;
+}
+
+.ehr-method.put {
+  color: #c586c0;
+}
+
+.ehr-method.patch {
+  color: #ce9178;
+}
+
+.ehr-method.delete {
+  color: #f48771;
+}
+
+.ehr-empty {
+  padding: 8px 25px;
+  color: var(--vscode-muted);
+  font-size: 11px;
+}
+
+/* =========================================
+   SWAGGER INFORMATION
+========================================= */
+
+#swagger-ui .information-container {
+  padding: 18px 20px;
+  margin-bottom: 16px;
+
+  background: var(--vscode-panel);
+  border: 1px solid var(--vscode-border);
+  border-radius: 5px;
+}
+
+#swagger-ui .info .title {
+  color: #ffffff;
+  font-size: 25px;
+}
+
+#swagger-ui .info p,
+#swagger-ui .info li,
+#swagger-ui .info a {
+  color: var(--vscode-text);
+}
+
+/* =========================================
+   SERVER / AUTHORIZATION
+========================================= */
+
+#swagger-ui .scheme-container {
+  margin: 12px 0;
+  padding: 15px;
+
+  background: var(--vscode-panel);
+  border: 1px solid var(--vscode-border);
+  border-radius: 5px;
+
+  box-shadow: none;
+}
+
+#swagger-ui label,
+#swagger-ui .auth-wrapper {
+  color: var(--vscode-text);
+}
+
+/* =========================================
+   API TAGS
+========================================= */
+
+#swagger-ui .opblock-tag {
+  margin: 14px 0 5px;
+  padding: 12px 14px;
+
+  color: #ffffff;
+  background: var(--vscode-sidebar);
+
+  border: 1px solid var(--vscode-border);
+  border-radius: 4px;
+}
+
+#swagger-ui .opblock-tag:hover {
+  background: var(--vscode-hover);
+}
+
+#swagger-ui .opblock-tag small {
+  color: var(--vscode-muted);
+}
+
+/* =========================================
+   API OPERATIONS
+========================================= */
+
+#swagger-ui .opblock {
+  margin: 7px 0;
+
+  background: var(--vscode-panel);
+
+  border: 1px solid var(--vscode-border);
+  border-radius: 5px;
+
+  box-shadow: none;
+
+  scroll-margin-top: 25px;
+}
+
+/* Selected endpoint on Swagger page */
+
+#swagger-ui .opblock.ehr-operation-selected {
+  border: 2px solid var(--vscode-accent) !important;
+
+  background: #252b35 !important;
+
+  box-shadow:
+    0 0 0 2px rgba(55, 148, 255, 0.12),
+    0 0 18px rgba(55, 148, 255, 0.12) !important;
+
+  animation: ehr-highlight 1.2s ease;
+}
+
+@keyframes ehr-highlight {
+  0% {
+    box-shadow: 0 0 0 5px rgba(55, 148, 255, 0.3);
+  }
+
+  100% {
+    box-shadow: 0 0 0 2px rgba(55, 148, 255, 0.12);
+  }
+}
+
+#swagger-ui .opblock .opblock-summary {
+  border-bottom: 1px solid var(--vscode-border);
+}
+
+#swagger-ui .opblock .opblock-summary-description,
+#swagger-ui .opblock .opblock-summary-path {
+  color: var(--vscode-text);
+}
+
+#swagger-ui .opblock .opblock-section-header {
+  background: var(--vscode-sidebar);
+  border-bottom: 1px solid var(--vscode-border);
+  box-shadow: none;
+}
+
+#swagger-ui .opblock .opblock-section-header h4,
+#swagger-ui .opblock .opblock-section-header label {
+  color: white;
+}
+
+#swagger-ui .opblock-body {
+  background: var(--vscode-panel);
+}
+
+/* =========================================
+   TABLES
+========================================= */
+
+#swagger-ui table thead tr td,
+#swagger-ui table thead tr th {
+  color: white;
+  background: var(--vscode-sidebar);
+  border-bottom: 1px solid var(--vscode-border);
+}
+
+#swagger-ui table tbody tr td {
+  color: var(--vscode-text);
+  border-bottom: 1px solid var(--vscode-border);
+}
+
+/* =========================================
+   INPUTS
+========================================= */
+
+#swagger-ui input,
+#swagger-ui select,
+#swagger-ui textarea {
+  color: #d4d4d4;
+  background: #252526;
+
+  border: 1px solid #555555;
+  border-radius: 3px;
+}
+
+#swagger-ui input:focus,
+#swagger-ui select:focus,
+#swagger-ui textarea:focus {
+  border-color: var(--vscode-accent);
+  outline: none;
+}
+
+/* =========================================
+   CODE BLOCKS
+========================================= */
+
+#swagger-ui .highlight-code,
+#swagger-ui .microlight {
+  background: #111111 !important;
+  color: #d4d4d4 !important;
+  border-radius: 4px;
+}
+
+#swagger-ui pre {
+  color: #d4d4d4;
+}
+
+/* =========================================
+   BUTTONS
+========================================= */
+
+#swagger-ui button {
+  border-radius: 3px;
+}
+
+#swagger-ui .btn {
+  box-shadow: none;
+}
+
+#swagger-ui .btn.execute {
+  background: var(--vscode-blue);
+  border-color: var(--vscode-blue);
+  color: white;
+}
+
+#swagger-ui .btn.execute:hover {
+  background: #0062a3;
+}
+
+/* =========================================
+   SCROLLBARS
+========================================= */
+
+#ehr-sidebar::-webkit-scrollbar,
+#swagger-ui::-webkit-scrollbar {
+  width: 8px;
+}
+
+#ehr-sidebar::-webkit-scrollbar-thumb,
+#swagger-ui::-webkit-scrollbar-thumb {
+  background: #424242;
+  border-radius: 4px;
+}
+
+#ehr-sidebar::-webkit-scrollbar-thumb:hover,
+#swagger-ui::-webkit-scrollbar-thumb:hover {
+  background: #5a5a5a;
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 768px) {
+  :root {
+    --ehr-sidebar-width: 280px;
+  }
+
+  #swagger-ui {
+    width: 100%;
+    margin-left: 0;
+    padding: 15px 12px;
+  }
+
+  #ehr-sidebar {
+    width: var(--ehr-sidebar-width);
+    box-shadow: 5px 0 25px rgba(0, 0, 0, 0.3);
+  }
+}
