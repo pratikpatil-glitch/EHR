@@ -18,6 +18,23 @@ export interface AppointmentCreatedEvent {
   appointmentTime: string;
 }
 
+// Event data published when an appointment is updated
+export interface AppointmentUpdatedEvent {
+  appointmentId: string;
+
+  // Previous appointment details
+  previousPatientId: string;
+  previousDoctorId: string;
+  previousAppointmentDate: string;
+  previousAppointmentTime: string;
+
+  // Updated appointment details
+  patientId: string;
+  doctorId: string;
+  appointmentDate: string;
+  appointmentTime: string;
+}
+
 @Injectable()
 export class AppointmentEventsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(AppointmentEventsService.name); //name: appointment.created or any
@@ -47,6 +64,10 @@ export class AppointmentEventsService implements OnModuleInit, OnModuleDestroy {
         // Process notification asynchronously
         void this.handleNotification(message);
       }
+
+      if (channel === 'appointment.updated') {
+        void this.handleUpdateNotification(message);
+      }
     });
 
     this.auditSubscriber.on('message', (channel, message) => {
@@ -54,12 +75,22 @@ export class AppointmentEventsService implements OnModuleInit, OnModuleDestroy {
         // Process audit log asynchronously
         void this.handleAudit(message);
       }
+
+      if (channel === 'appointment.updated') {
+        void this.handleUpdateAudit(message);
+      }
     });
 
     // Subscribe to the same event channel
     await Promise.all([
-      this.notificationSubscriber.subscribe('appointment.created'),
-      this.auditSubscriber.subscribe('appointment.created'),
+      this.notificationSubscriber.subscribe(
+        'appointment.created',
+        'appointment.updated',
+      ),
+      this.auditSubscriber.subscribe(
+        'appointment.created',
+        'appointment.updated',
+      ),
     ]);
 
     this.logger.log('Appointment subscribers are ready!');
@@ -71,6 +102,12 @@ export class AppointmentEventsService implements OnModuleInit, OnModuleDestroy {
     await this.publisher.publish('appointment.created', JSON.stringify(event));
 
     this.logger.log('appointment.created event published');
+  }
+
+  // Publish appointment.updated event through Redis
+  async publishAppointmentUpdated(event: AppointmentUpdatedEvent) {
+    await this.publisher.publish('appointment.updated', JSON.stringify(event));
+    this.logger.log('appointment.updated event published');
   }
 
   // Notification subscriber
@@ -91,6 +128,21 @@ export class AppointmentEventsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  // Process appointment update notification
+  private async handleUpdateNotification(message: string) {
+    try {
+      const event: AppointmentUpdatedEvent = JSON.parse(message);
+
+      // Save update notification in PostgreSQL
+      await this.notificationsService.createAppointmentUpdateNotification(
+        event,
+      );
+      this.logger.log(`Update notification processed: ${event.appointmentId}`);
+    } catch (error) {
+      this.logger.error('Update notification processing failed', error);
+    }
+  }
+
   // Audit subscriber
   private async handleAudit(message: string) {
     try {
@@ -105,6 +157,20 @@ export class AppointmentEventsService implements OnModuleInit, OnModuleDestroy {
     } catch (error) {
       // Log error if audit processing fails
       this.logger.error('Audit processing failed', error);
+    }
+  }
+
+  // Process appointment update audit log
+  private async handleUpdateAudit(message: string) {
+    try {
+      const event: AppointmentUpdatedEvent = JSON.parse(message);
+
+      // save update activity in PostgreSQL
+      await this.auditLogsService.createAppointmentUpdateAuditLog(event);
+
+      this.logger.log(`Update audit log processed: ${event.appointmentId}`);
+    } catch (error) {
+      this.logger.error('Update audit processing failed', error);
     }
   }
 

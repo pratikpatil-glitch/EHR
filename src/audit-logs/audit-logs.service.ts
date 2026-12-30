@@ -10,6 +10,18 @@ interface AppointmentCreatedEvent {
   appointmentTime: string;
 }
 
+interface AppointmentUpdatedEvent {
+  appointmentId: string;
+  previousPatientId: string;
+  previousDoctorId: string;
+  previousAppointmentDate: string;
+  previousAppointmentTime: string;
+  patientId: string;
+  doctorId: string;
+  appointmentDate: string;
+  appointmentTime: string;
+}
+
 @Injectable()
 export class AuditLogsService {
   private readonly logger = new Logger(AuditLogsService.name);
@@ -47,6 +59,38 @@ export class AuditLogsService {
 
     return auditLog;
   }
+
+  // Save appointment update activity in PostgreSQL
+  async createAppointmentUpdateAuditLog(event: AppointmentUpdatedEvent) {
+    const auditLog = await this.prisma.auditLog.create({
+      data: {
+        // Current event does not contain the logged-in actor ID
+        userId: null,
+
+        action: 'APPOINTMENT_UPDATED',
+        entity: 'Appointment',
+        entityId: event.appointmentId,
+
+        // Store both previous and updated appointment details
+        details: {
+          previous: {
+            patientId: event.previousPatientId,
+            doctorId: event.previousDoctorId,
+            appointmentDate: event.previousAppointmentDate,
+            appointmentTime: event.previousAppointmentTime,
+          },
+          updated: {
+            patientId: event.patientId,
+            doctorId: event.doctorId,
+            appointmentDate: event.appointmentDate,
+            appointmentTime: event.appointmentTime,
+          },
+        },
+      },
+    });
+
+    this.logger.log(`Appointment update audit saved: ${auditLog.auditLogId}`);
+
+    return auditLog;
+  }
 }
-
-

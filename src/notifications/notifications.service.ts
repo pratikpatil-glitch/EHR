@@ -11,6 +11,18 @@ interface AppointmentCreatedEvent {
   appointmentTime: string;
 }
 
+interface AppointmentUpdatedEvent {
+  appointmentId: string;
+  previousPatientId: string;
+  previousDoctorId: string;
+  previousAppointmentDate: string;
+  previousAppointmentTime: string;
+  patientId: string;
+  doctorId: string;
+  appointmentDate: string;
+  appointmentTime: string;
+}
+
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
@@ -71,6 +83,57 @@ export class NotificationsService {
 
     this.logger.log(
       `Confirmation and reminder jobs scheduled for ${patient.email}`,
+    );
+
+    return notification;
+  }
+
+  // Save appointment update notification in PostgreSQL
+  async createAppointmentUpdateNotification(event: AppointmentUpdatedEvent) {
+    // Find the patient linked to this appointment
+    const patient = await this.prisma.patient.findUnique({
+      where: { id: event.patientId },
+      select: { userId: true, firstName: true, lastName: true, email: true },
+    });
+
+    if (!patient || !patient.userId) {
+      throw new Error('Patient or linked User account not found');
+    }
+
+    // Create a notification for the updated appointment
+    const notification = await this.prisma.notification.create({
+      data: {
+        userId: patient.userId,
+        appointmentId: event.appointmentId,
+        type: 'APPOINTMENT_UPDATED',
+        subject: 'Appointment Updated',
+        message: `Your appointment has been updated to ${event.appointmentDate} at ${event.appointmentTime}.`,
+        status: 'PENDING',
+      },
+    });
+
+    // Prepare email data using updated appointment details
+    const emailData = {
+      appointmentId: event.appointmentId,
+      patientName: `${patient.firstName} ${patient.lastName}`,
+      email: patient.email,
+      appointmentDate: event.appointmentDate,
+      appointmentTime: event.appointmentTime,
+    };
+
+    // Add appointment update email to BullMQ
+    await this.emailQueue.addUpdateEmail(emailData);
+
+    // Remove old reminder and schedule a new reminder
+    // based on the updated appointment date and time
+    await this.emailQueue.addReminderEmail(emailData);
+
+    this.logger.log(
+      `Update email and new reminder scheduled for ${patient.email}`,
+    );
+
+    this.logger.log(
+      `Appointment update notification saved: ${notification.notificationId}`,
     );
 
     return notification;

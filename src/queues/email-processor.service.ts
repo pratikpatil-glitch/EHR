@@ -36,6 +36,11 @@ export class EmailProcessorService implements OnModuleInit, OnModuleDestroy {
           // Send actual reminder email
           await this.emailService.sendReminderEmail(job.data);
         }
+
+        // Process appointment update email
+        if (job.name === 'appointment-updated') {
+          await this.emailService.sendUpdateEmail(job.data);
+        }
       },
 
       // Worker connects to the same Redis server
@@ -59,22 +64,6 @@ export class EmailProcessorService implements OnModuleInit, OnModuleDestroy {
     });
 
     this.logger.log('BullMQ Email Worker started');
-  }
-
-  // Confirmation email job processor
-  private async sendConfirmationEmail(data: EmailJobData) {
-    this.logger.log(`Processing confirmation email for ${data.email}`);
-
-    // Next step: Send actual email using SMTP
-    this.logger.log(`Appointment confirmed: ${data.appointmentId}`);
-  }
-
-  // Reminder email job processor
-  private async sendReminderEmail(data: EmailJobData) {
-    this.logger.log(`Processing appointment reminder for ${data.email}`);
-
-    // Next step: Send actual reminder email using SMTP
-    this.logger.log(`Reminder for appointment: ${data.appointmentId}`);
   }
 
   async onModuleDestroy() {

@@ -30,9 +30,9 @@ export class EmailQueueService implements OnModuleInit, OnModuleDestroy {
     this.logger.log('BullMQ Email Queue connected to Redis');
   }
 
-  // Add immediate confirmation email job
-  async addConfirmationEmail(data: EmailJobData) {
-    await this.emailQueue.add('appointment-confirmation', data, {
+  // Common retry options for email jobs
+  private getEmailJobOptions() {
+    return {
       // Retry failed jobs up to 3 attempts
       attempts: 3,
 
@@ -44,13 +44,62 @@ export class EmailQueueService implements OnModuleInit, OnModuleDestroy {
 
       // Keep the latest 100 completed jobs
       removeOnComplete: 100,
-    });
+      removeOnFail: 500,
+    };
+  }
+  // Add immediate confirmation email job
+  async addConfirmationEmail(data: EmailJobData) {
+    await this.emailQueue.add(
+      'appointment-confirmation',
+      data,
+      this.getEmailJobOptions(),
+    );
 
     this.logger.log('Confirmation email job added');
   }
 
+  // Add appointment update confirmation email
+  async addUpdateEmail(data: EmailJobData) {
+    await this.emailQueue.add(
+      'appointment-updated',
+      data,
+      this.getEmailJobOptions(),
+    );
+
+    this.logger.log('Appointment update email job added');
+  }
+
+  // Remove existing reminder jobs for this appointment
+  async removeReminderEmail(appointmentId: string) {
+    // Find jobs in states where they can still be removed
+    const jobs = await this.emailQueue.getJobs([
+      'delayed',
+      'waiting',
+      // 'paused',
+      'completed',
+      'failed',
+    ]);
+
+    for (const job of jobs) {
+      // Remove only the reminder belonging to this appointment
+      if (
+        job.name === 'appointment-reminder' &&
+        job.data.appointmentId === appointmentId
+      ) {
+        await job.remove();
+
+        this.logger.log(
+          `Old reminder job removed for appointment: ${appointmentId}`,
+        );
+      }
+    }
+  }
+
   // Add delayed appointment reminder job
   async addReminderEmail(data: EmailJobData) {
+    // Remove the old reminder before scheduling a new one
+    await this.removeReminderEmail(data.appointmentId);
+
     // Appointment date is stored as UTC midnight.
     // Extract its calendar date without changing the date.
     const datePart = data.appointmentDate.slice(0, 10);

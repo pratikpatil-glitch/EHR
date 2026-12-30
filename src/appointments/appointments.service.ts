@@ -203,6 +203,7 @@ export class AppointmentsService {
 
   // 4. Update Appointment
   async update(appointmentId: string, data: UpdateAppoitmentsDto) {
+    // Step 1: Find existing appointment
     const existingAppointment = await this.prisma.appointment.findUnique({
       where: { appointmentId },
     });
@@ -219,6 +220,7 @@ export class AppointmentsService {
       throw new BadRequestException('Completed appointments cannot be updated');
     }
 
+    // Step 2: Prepare updated values
     // Use updated values if provided, otherwise use existing values
     const patientId = data.patientId ?? existingAppointment.patientId;
     const doctorId = data.doctorId ?? existingAppointment.doctorId;
@@ -231,10 +233,12 @@ export class AppointmentsService {
     const appointmentTime =
       data.appointmentTime ?? existingAppointment.appointmentTime;
 
+    // Step 3: Validate patient and doctor if changed
     if (data.patientId || data.doctorId) {
       await this.validatePatientAndDoctor(patientId, doctorId);
     }
 
+    // Step 4: Check whether the new slot conflicts with another appointment
     await this.checkTimeConflict(
       doctorId,
       patientId,
@@ -243,7 +247,8 @@ export class AppointmentsService {
       appointmentId,
     );
 
-    return this.prisma.appointment.update({
+    // Step 5: Update appointment in PostgreSQL
+    const updatedAppointment = await this.prisma.appointment.update({
       where: { appointmentId },
       data: {
         patientId: data.patientId,
@@ -262,6 +267,26 @@ export class AppointmentsService {
         },
       },
     });
+
+    // Step 6: Publish appointment.updated event through Redis
+    await this.appointmentEvents.publishAppointmentUpdated({
+      appointmentId: (await updatedAppointment).appointmentId,
+
+      // Previous values for audit tracking
+      previousPatientId: existingAppointment.patientId,
+      previousDoctorId: existingAppointment.doctorId,
+      previousAppointmentDate:
+        existingAppointment.appointmentDate.toISOString(),
+      previousAppointmentTime: existingAppointment.appointmentTime,
+
+      // Updated values for notification and audit
+      patientId: updatedAppointment.patientId,
+      doctorId: updatedAppointment.doctorId,
+      appointmentDate: updatedAppointment.appointmentDate.toISOString(),
+      appointmentTime: updatedAppointment.appointmentTime,
+    });
+
+    return updatedAppointment;
   }
 
   // 5. Cancel Appointment
@@ -364,5 +389,3 @@ export class AppointmentsService {
     });
   }
 }
-
-

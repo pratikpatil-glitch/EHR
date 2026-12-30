@@ -73,4 +73,38 @@ export class EmailService {
 
     this.logger.log(`Reminder email sent: ${info.messageId}`);
   }
+
+  async sendUpdateEmail(data: {
+    email: string;
+    patientName: string;
+    appointmentDate: string;
+    appointmentTime: string;
+  }) {
+    const info = await this.transporter.sendMail({
+      from: process.env.SMTP_FROM,
+      to: data.email,
+      subject: 'Appointment Updated - EHR',
+      html: `
+       <h2>Appointment Updated Successfully</h2>
+
+      <p>Hello ${data.patientName},</p>
+
+      <p>Your appointment details have been updated.</p>
+
+       <p>
+        <strong>New Date:</strong>
+        ${this.formatAppointmentDate(data.appointmentDate)}
+      </p>
+
+        <p>
+        <strong>New Time:</strong>
+        ${data.appointmentTime}
+      </p>
+
+       <p>Thank you for choosing EHR.</p>
+      `,
+    });
+
+    this.logger.log(`Update email sent: ${info.messageId}`);
+  }
 }
