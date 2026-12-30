@@ -309,7 +309,8 @@ export class AppointmentsService {
       );
     }
 
-    return this.prisma.appointment.update({
+    // Update appointment status in PostgreSQL
+    const cancelledAppointment = await this.prisma.appointment.update({
       where: { appointmentId },
       data: {
         status: 'CANCELLED',
@@ -319,6 +320,17 @@ export class AppointmentsService {
         doctor: true,
       },
     });
+
+    // Publish cancellation event through Redis Pub/Sub
+    await this.appointmentEvents.publishAppointmentCancelled({
+      appointmentId: cancelledAppointment.appointmentId,
+      patientId: cancelledAppointment.patientId,
+      doctorId: cancelledAppointment.doctorId,
+      appointmentDate: cancelledAppointment.appointmentDate.toISOString(),
+      appointmentTime: cancelledAppointment.appointmentTime,
+    });
+
+    return cancelledAppointment;
   }
 
   // 6. Get Appointments By Patient

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma.service.js';
 import { EmailQueueService } from '../queues/email-queue.service.js';
+import { AppointmentCancelledEvent } from '../events/appointment-events.service.js';
 
 // Event data received from Redis Pub/Sub
 interface AppointmentCreatedEvent {
@@ -137,5 +138,60 @@ export class NotificationsService {
     );
 
     return notification;
+  }
+
+  // Save cancellation notification and schedule cancellation email
+  async createAppointmentCancellationNotification(
+    event: AppointmentCancelledEvent,
+  ) {
+    // Find patient and linked User account
+    const patient = await this.prisma.patient.findUnique({
+      where: {
+        id: event.patientId,
+      },
+      select: {
+        userId: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+      },
+    });
+
+    if (!patient || !patient.userId) {
+      throw new Error('Patient or linked User account not found');
+    }
+
+    // Save cancellation notification in PostgreSQL
+    const notification = await this.prisma.notification.create({
+      data: {
+        userId: patient.userId,
+        appointmentId: event.appointmentId,
+        type: 'APPOINTMENT_CANCELLED',
+        subject: 'Appointment Cancelled',
+        message: `Your appointment scheduled for ${event.appointmentDate} at ${event.appointmentTime} has been cancelled.`,
+        status: 'PENDING',
+      },
+    });
+
+    this.logger.log(
+      `Cancellation notification saved: ${notification.notificationId}`,
+    );
+
+    // Prepare cancellation email data
+    const emailData = {
+      appointmentId: event.appointmentId,
+      patientName: `${patient.firstName} ${patient.lastName}`,
+      email: patient.email,
+      appointmentDate: event.appointmentDate,
+      appointmentTime: event.appointmentTime,
+    };
+
+    // Remove pending reminder for this appointment
+    await this.emailQueue.removeReminderEmail(event.appointmentId);
+
+    // Add cancellation email job to BullMQ
+    await this.emailQueue.addCancellationEmail(emailData);
+
+    this.logger.log(`Cancellation email job scheduled for ${patient.email}`);
   }
 }

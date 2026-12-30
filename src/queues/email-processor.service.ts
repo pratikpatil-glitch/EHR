@@ -41,6 +41,11 @@ export class EmailProcessorService implements OnModuleInit, OnModuleDestroy {
         if (job.name === 'appointment-updated') {
           await this.emailService.sendUpdateEmail(job.data);
         }
+
+        // Process appointment cancellation email
+        if (job.name === 'appointment-cancelled') {
+          await this.emailService.sendCancellationEmail(job.data);
+        }
       },
 
       // Worker connects to the same Redis server

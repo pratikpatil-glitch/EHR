@@ -74,6 +74,7 @@ export class EmailService {
     this.logger.log(`Reminder email sent: ${info.messageId}`);
   }
 
+  // Send appointment update email
   async sendUpdateEmail(data: {
     email: string;
     patientName: string;
@@ -106,5 +107,42 @@ export class EmailService {
     });
 
     this.logger.log(`Update email sent: ${info.messageId}`);
+  }
+
+  // Send appointment cancellation email
+  async sendCancellationEmail(data: {
+    email: string;
+    patientName: string;
+    appointmentDate: string;
+    appointmentTime: string;
+  }) {
+    const info = await this.transporter.sendMail({
+      from: process.env.SMTP_FROM,
+      to: data.email,
+      subject: 'Appointment Cancelled - EHR',
+      html: `
+      <h2>Appointment Cancelled</h2>
+
+      <p>Hello ${data.patientName},</p>
+
+      <p>Your appointment has been successfully cancelled.</p>
+
+      <p>
+        <strong>Date:</strong>
+        ${this.formatAppointmentDate(data.appointmentDate)}
+      </p>
+
+      <p>
+        <strong>Time:</strong>
+        ${data.appointmentTime}
+      </p>
+
+      <p>If you need another appointment, please contact us.</p>
+
+      <p>Thank you for choosing EHR.</p>
+    `,
+    });
+
+    this.logger.log(`Cancellation email sent: ${info.messageId}`);
   }
 }

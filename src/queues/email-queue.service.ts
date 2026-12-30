@@ -69,6 +69,16 @@ export class EmailQueueService implements OnModuleInit, OnModuleDestroy {
     this.logger.log('Appointment update email job added');
   }
 
+  // Add appointment cancellation email job
+  async addCancellationEmail(data: EmailJobData) {
+    await this.emailQueue.add(
+      'appointment-cancelled',
+      data,
+      this.getEmailJobOptions(),
+    );
+    this.logger.log('Appointment cancellation email job added');
+  }
+
   // Remove existing reminder jobs for this appointment
   async removeReminderEmail(appointmentId: string) {
     // Find jobs in states where they can still be removed

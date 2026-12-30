@@ -35,6 +35,15 @@ export interface AppointmentUpdatedEvent {
   appointmentTime: string;
 }
 
+// Event data published when an appointment is cancelled
+export interface AppointmentCancelledEvent {
+  appointmentId: string;
+  patientId: string;
+  doctorId: string;
+  appointmentDate: string;
+  appointmentTime: string;
+}
+
 @Injectable()
 export class AppointmentEventsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(AppointmentEventsService.name); //name: appointment.created or any
@@ -68,6 +77,10 @@ export class AppointmentEventsService implements OnModuleInit, OnModuleDestroy {
       if (channel === 'appointment.updated') {
         void this.handleUpdateNotification(message);
       }
+
+      if (channel === 'appointment.cancelled') {
+        void this.handleCancellationNotification(message);
+      }
     });
 
     this.auditSubscriber.on('message', (channel, message) => {
@@ -79,6 +92,9 @@ export class AppointmentEventsService implements OnModuleInit, OnModuleDestroy {
       if (channel === 'appointment.updated') {
         void this.handleUpdateAudit(message);
       }
+      if (channel === 'appointment.cancelled') {
+        void this.handleCancellationAudit(message);
+      }
     });
 
     // Subscribe to the same event channel
@@ -86,10 +102,12 @@ export class AppointmentEventsService implements OnModuleInit, OnModuleDestroy {
       this.notificationSubscriber.subscribe(
         'appointment.created',
         'appointment.updated',
+        'appointment.cancelled',
       ),
       this.auditSubscriber.subscribe(
         'appointment.created',
         'appointment.updated',
+        'appointment.cancelled',
       ),
     ]);
 
@@ -108,6 +126,15 @@ export class AppointmentEventsService implements OnModuleInit, OnModuleDestroy {
   async publishAppointmentUpdated(event: AppointmentUpdatedEvent) {
     await this.publisher.publish('appointment.updated', JSON.stringify(event));
     this.logger.log('appointment.updated event published');
+  }
+
+  // Publish appointment.cancelled event through Redis
+  async publishAppointmentCancelled(event: AppointmentCancelledEvent) {
+    await this.publisher.publish(
+      'appointment.cancelled',
+      JSON.stringify(event),
+    );
+    this.logger.log('appointment.cancelled event published');
   }
 
   // Notification subscriber
@@ -143,6 +170,23 @@ export class AppointmentEventsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  // Process appointment cancellation notification
+  private async handleCancellationNotification(message: string) {
+    try {
+      const event: AppointmentCancelledEvent = JSON.parse(message);
+
+      await this.notificationsService.createAppointmentCancellationNotification(
+        event,
+      );
+
+      this.logger.log(
+        `Cancellation notification processed: ${event.appointmentId}`,
+      );
+    } catch (error) {
+      this.logger.error('Cancellation notification processing failed', error);
+    }
+  }
+
   // Audit subscriber
   private async handleAudit(message: string) {
     try {
@@ -171,6 +215,19 @@ export class AppointmentEventsService implements OnModuleInit, OnModuleDestroy {
       this.logger.log(`Update audit log processed: ${event.appointmentId}`);
     } catch (error) {
       this.logger.error('Update audit processing failed', error);
+    }
+  }
+
+  // Process appointment cancellation audit log
+  private async handleCancellationAudit(message: string) {
+    try {
+      const event: AppointmentCancelledEvent = JSON.parse(message);
+
+      await this.auditLogsService.createAppointmentCancellationAuditLog(event);
+
+      this.logger.log(`Cancellation audit processed: ${event.appointmentId}`);
+    } catch (error) {
+      this.logger.error('Cancellation audit processing failed', error);
     }
   }
 

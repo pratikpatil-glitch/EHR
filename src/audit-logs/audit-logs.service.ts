@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma.service.js';
+import { AppointmentCancelledEvent } from '../events/appointment-events.service.js';
 
 // Event data received from Redis Pub/Sub
 interface AppointmentCreatedEvent {
@@ -90,6 +91,33 @@ export class AuditLogsService {
     });
 
     this.logger.log(`Appointment update audit saved: ${auditLog.auditLogId}`);
+
+    return auditLog;
+  }
+
+  // Save appointment cancellation activity in AuditLog table
+  async createAppointmentCancellationAuditLog(
+    event: AppointmentCancelledEvent,
+  ) {
+    const auditLog = await this.prisma.auditLog.create({
+      data: {
+        userId: null,
+        action: 'APPOINTMENT_CANCELLED',
+        entity: 'Appointment',
+        entityId: event.appointmentId,
+        details: {
+          patientId: event.patientId,
+          doctorId: event.doctorId,
+          appointmentDate: event.appointmentDate,
+          appointmentTime: event.appointmentTime,
+          status: 'CANCELLED',
+        },
+      },
+    });
+
+    this.logger.log(
+      `Appointment cancellation audit saved: ${auditLog.auditLogId}`,
+    );
 
     return auditLog;
   }
